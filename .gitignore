@@ -1,2 +1,17 @@
 .env
 node_modules
+
+# Keep secrets and generated files out of git
+node_modules/
+.env.*
+!.env.example
+!.env.sample
+dist/
+.next/
+__pycache__/
+*.pyc
+venv/
+.venv/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

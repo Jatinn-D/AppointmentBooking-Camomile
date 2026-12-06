@@ -1,9 +1,14 @@
 import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
+import User from '../models/User.js';
+import jwt from 'jsonwebtoken';
 
 // In a real production app, you would integrate Twilio or Fast2SMS here.
 // For now, we simulate sending an OTP.
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 export const loginOrSignupWithPhone = async (req, res) => {
   const { phone } = req.body;
@@ -38,6 +43,31 @@ export const verifyOTP = async (req, res) => {
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'supersecretkey', { expiresIn: '7d' });
 
     res.status(200).json({ message: 'Login successful', token, user });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+
+export const googleLogin = async (req, res) => {
+  const { token } = req.body;
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const { name, email, sub: googleId } = ticket.getPayload();
+
+    let user = await User.findOne({ googleId });
+    
+    if (!user) {
+      user = new User({ name, email, googleId, phone: 'Pending' });
+      await user.save();
+    }
+
+    const jwtToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'supersecretkey', { expiresIn: '7d' });
+    
+    res.status(200).json({ message: 'Google login successful', token: jwtToken, user });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
